@@ -64,6 +64,24 @@ export const auth = betterAuth({
 The path must start with the API prefix (default `/api`). If you have customized `api.rest.prefix` in your Strapi config, make sure the `basePath` starts with that prefix instead.
 :::
 
+## Session renewal on the Content API
+
+Better Auth renews a session (new expiry in the database and a new session cookie) on the first read after `session.updateAge`. Content API requests read the session too, so they can trigger that renewal. When they do, the plugin sends the renewed cookie back on the Content API response (and the `set-auth-token` header for clients using the `bearer()` plugin), so the browser cookie stays in sync with the database.
+
+If your Content API is mostly called from a server that does not forward `Set-Cookie` to the browser (server-side rendering, a BFF or a proxy), a renewal there would be lost: the database is extended, the browser keeps the old cookie, and the next `get-session` finds a fresh session and does not renew it. The browser cookie then expires while the user is still active. Disable renewals on the Content API so that only `GET /api/auth/get-session` renews the session, and forward its `Set-Cookie` to the browser:
+
+```typescript title="config/plugins.ts"
+export default {
+  'better-auth': {
+    config: {
+      contentApi: {
+        refreshSession: false, // default: true
+      },
+    },
+  },
+};
+```
+
 ## Cookie settings
 
 In production you typically want secure, cross-site cookies. Set the `defaultCookieAttributes` option based on your environment:
