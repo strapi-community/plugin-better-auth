@@ -104,7 +104,30 @@ export default () => {
       if (!auth?.api?.getSession) return null;
 
       const headers = fromNodeHeaders(ctx.request.headers);
-      const session = await auth.api.getSession({ headers });
+      const refreshSession =
+        strapi.config.get<boolean>(
+          "plugin::better-auth.contentApi.refreshSession",
+          true,
+        ) !== false;
+
+      const { headers: authHeaders, response: session } =
+        await auth.api.getSession({
+          headers,
+          returnHeaders: true,
+          ...(refreshSession ? {} : { query: { disableRefresh: true } }),
+        });
+
+      /**
+       * Better Auth renews the session (new expiry in the database + Set-Cookie, and
+       * set-auth-token for bearer clients) on the first read after `updateAge`. Pass
+       * those headers on, otherwise the database is extended but the client keeps the
+       * old cookie, and the next get-session sees a fresh session and does not renew it.
+       */
+      for (const cookie of authHeaders?.getSetCookie?.() ?? []) {
+        ctx.append("Set-Cookie", cookie);
+      }
+      const authToken = authHeaders?.get("set-auth-token");
+      if (authToken) ctx.set("set-auth-token", authToken);
 
       if (!session?.user?.id) return null;
 

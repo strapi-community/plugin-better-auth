@@ -10,6 +10,17 @@ export interface Config {
     enabled?: boolean;
     dryRun?: boolean;
   };
+  contentApi?: {
+    /**
+     * Whether a Content API request may renew the Better Auth session. When it
+     * does, the renewed cookie (and `set-auth-token` for bearer clients) is sent
+     * back on the Content API response. Set to `false` when the Content API is
+     * mostly called from a server that does not forward `Set-Cookie` to the
+     * browser (SSR, BFF, proxy): sessions are then only renewed by
+     * `GET /api/auth/get-session`. Defaults to `true`.
+     */
+    refreshSession?: boolean;
+  };
 }
 
 const config: {
@@ -22,8 +33,18 @@ const config: {
       enabled: false,
       dryRun: false,
     },
+    contentApi: {
+      refreshSession: true,
+    },
   },
   validator(config) {
+    if (
+      config.contentApi?.refreshSession !== undefined &&
+      typeof config.contentApi.refreshSession !== "boolean"
+    ) {
+      throw new Error("contentApi.refreshSession must be a boolean");
+    }
+
     if (config.table_prefix === undefined) return;
 
     if (
